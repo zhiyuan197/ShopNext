@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+*.log
+.playwright-cli/
+output/
+.agents/
+skills-lock.json
+.DS_Store
+Thumbs.db
