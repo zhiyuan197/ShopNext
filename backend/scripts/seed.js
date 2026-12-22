@@ -7,19 +7,27 @@ async function seed() {
   try {
     console.log('开始初始化种子数据...');
 
-    // 1. 创建管理员
-    const adminHash = await bcrypt.hash('admin123', 10);
+    // 1. 创建管理员（密码优先取环境变量 ADMIN_PASSWORD）
+    const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+    if (!process.env.ADMIN_PASSWORD) {
+      console.warn('警告: 未设置 ADMIN_PASSWORD，管理员将使用默认弱口令 admin123，请勿用于生产环境，部署后立即修改！');
+    }
+    const adminHash = await bcrypt.hash(adminPassword, 10);
     const [existing] = await conn.query('SELECT user_id FROM users WHERE username = ?', ['admin']);
     if (!existing.length) {
       await conn.query(
         'INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, ?)',
         ['admin', 'admin@ecommerce.com', adminHash, 'admin']
       );
-      console.log('管理员账号创建成功: admin / admin123');
+      console.log(process.env.ADMIN_PASSWORD ? '管理员账号创建成功: admin（密码取自 ADMIN_PASSWORD）' : '管理员账号创建成功: admin / admin123（默认口令，请立即修改）');
     }
 
-    // 2. 创建测试用户
-    const userHash = await bcrypt.hash('user123', 10);
+    // 2. 创建测试用户（密码优先取环境变量 TEST_USER_PASSWORD）
+    const testUserPassword = process.env.TEST_USER_PASSWORD || 'user123';
+    if (!process.env.TEST_USER_PASSWORD) {
+      console.warn('警告: 未设置 TEST_USER_PASSWORD，测试用户将使用默认弱口令 user123，请勿用于生产环境！');
+    }
+    const userHash = await bcrypt.hash(testUserPassword, 10);
     const [existingUser] = await conn.query('SELECT user_id FROM users WHERE username = ?', ['testuser']);
     if (!existingUser.length) {
       const [userResult] = await conn.query(
@@ -28,7 +36,7 @@ async function seed() {
       );
       const userId = userResult.insertId;
       await conn.query('INSERT INTO shopping_carts (user_id) VALUES (?)', [userId]);
-      console.log('测试用户创建成功: testuser / user123');
+      console.log(process.env.TEST_USER_PASSWORD ? '测试用户创建成功: testuser（密码取自 TEST_USER_PASSWORD）' : '测试用户创建成功: testuser / user123（默认口令）');
     }
 
     // 3. 创建分类

@@ -1,5 +1,6 @@
 const cartModel = require('../models/cart.model');
 const { success, fail } = require('../utils/response');
+const { isPositiveInt } = require('../utils/validate');
 
 exports.getCart = async (req, res, next) => {
   try {
@@ -15,9 +16,10 @@ exports.getCart = async (req, res, next) => {
 exports.addItem = async (req, res, next) => {
   try {
     const { productId, quantity = 1 } = req.body;
-    if (!productId) return res.status(400).json(fail('请指定商品'));
+    if (!isPositiveInt(productId)) return res.status(400).json(fail('请指定商品'));
+    if (!isPositiveInt(quantity)) return res.status(400).json(fail('数量必须是正整数'));
     const cartId = await cartModel.findOrCreateByUserId(req.user.userId);
-    await cartModel.addItem(cartId, productId, quantity);
+    await cartModel.addItem(cartId, Number(productId), Number(quantity));
     res.json(success(null, '已加入购物车'));
   } catch (err) {
     next(err);
@@ -27,7 +29,9 @@ exports.addItem = async (req, res, next) => {
 exports.updateItem = async (req, res, next) => {
   try {
     const { quantity } = req.body;
-    await cartModel.updateItemQuantity(req.params.itemId, quantity);
+    if (!isPositiveInt(quantity)) return res.status(400).json(fail('数量必须是正整数'));
+    const affected = await cartModel.updateItemQuantity(req.params.itemId, Number(quantity), req.user.userId);
+    if (!affected) return res.status(404).json(fail('购物车商品不存在'));
     res.json(success(null, '已更新'));
   } catch (err) {
     next(err);
@@ -36,7 +40,8 @@ exports.updateItem = async (req, res, next) => {
 
 exports.removeItem = async (req, res, next) => {
   try {
-    await cartModel.removeItem(req.params.itemId);
+    const affected = await cartModel.removeItem(req.params.itemId, req.user.userId);
+    if (!affected) return res.status(404).json(fail('购物车商品不存在'));
     res.json(success(null, '已移除'));
   } catch (err) {
     next(err);

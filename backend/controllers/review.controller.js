@@ -1,5 +1,6 @@
 const reviewModel = require('../models/review.model');
 const { success, fail, list } = require('../utils/response');
+const { parsePagination } = require('../utils/validate');
 
 exports.create = async (req, res, next) => {
   try {
@@ -25,13 +26,10 @@ exports.create = async (req, res, next) => {
 
 exports.listByProduct = async (req, res, next) => {
   try {
-    const { page = 1, pageSize = 20 } = req.query;
-    const { rows, total } = await reviewModel.findByProduct(req.params.productId, {
-      page: parseInt(page),
-      pageSize: parseInt(pageSize)
-    });
+    const { page, pageSize } = parsePagination(req.query);
+    const { rows, total } = await reviewModel.findByProduct(req.params.productId, { page, pageSize });
     const stats = await reviewModel.getAvgRating(req.params.productId);
-    res.json(list(rows, total, parseInt(page), parseInt(pageSize)));
+    res.json(list(rows, total, page, pageSize));
   } catch (err) {
     next(err);
   }
