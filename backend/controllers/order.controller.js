@@ -1,5 +1,6 @@
 const orderModel = require('../models/order.model');
 const { success, fail, list } = require('../utils/response');
+const { isPositiveInt, parsePagination } = require('../utils/validate');
 
 exports.create = async (req, res, next) => {
   try {
@@ -11,15 +12,17 @@ exports.create = async (req, res, next) => {
       return res.status(400).json(fail('收货信息不完整'));
     }
 
-    let totalAmount = 0;
+    // 只接受商品ID和数量；价格一律以数据库为准，忽略前端传的 price
     for (const item of items) {
-      totalAmount += item.quantity * item.price;
+      if (!isPositiveInt(item.productId) || !isPositiveInt(item.quantity)) {
+        return res.status(400).json(fail('商品ID和数量必须是正整数'));
+      }
+      item.productId = Number(item.productId);
+      item.quantity = Number(item.quantity);
     }
-    totalAmount = Math.round(totalAmount * 100) / 100;
 
     const result = await orderModel.create({
       userId: req.user.userId,
-      totalAmount,
       receiverName,
       receiverPhone,
       shippingAddress,
@@ -39,13 +42,10 @@ exports.create = async (req, res, next) => {
 
 exports.myOrders = async (req, res, next) => {
   try {
-    const { page = 1, pageSize = 20, status } = req.query;
-    const { rows, total } = await orderModel.findByUser(req.user.userId, {
-      page: parseInt(page),
-      pageSize: parseInt(pageSize),
-      status
-    });
-    res.json(list(rows, total, parseInt(page), parseInt(pageSize)));
+    const { status } = req.query;
+    const { page, pageSize } = parsePagination(req.query);
+    const { rows, total } = await orderModel.findByUser(req.user.userId, { page, pageSize, status });
+    res.json(list(rows, total, page, pageSize));
   } catch (err) {
     next(err);
   }
@@ -53,13 +53,10 @@ exports.myOrders = async (req, res, next) => {
 
 exports.allOrders = async (req, res, next) => {
   try {
-    const { page = 1, pageSize = 20, status } = req.query;
-    const { rows, total } = await orderModel.findAll({
-      page: parseInt(page),
-      pageSize: parseInt(pageSize),
-      status
-    });
-    res.json(list(rows, total, parseInt(page), parseInt(pageSize)));
+    const { status } = req.query;
+    const { page, pageSize } = parsePagination(req.query);
+    const { rows, total } = await orderModel.findAll({ page, pageSize, status });
+    res.json(list(rows, total, page, pageSize));
   } catch (err) {
     next(err);
   }

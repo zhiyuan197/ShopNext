@@ -15,7 +15,15 @@ const addressRoutes = require('./routes/address.routes');
 
 const app = express();
 
-app.use(cors());
+// CORS 白名单：CORS_ORIGIN 环境变量（逗号分隔多个域名）；未配置时仅允许本地开发域名
+const corsOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:3000')
+  .split(',').map((o) => o.trim()).filter(Boolean);
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || corsOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error('CORS origin not allowed'));
+  }
+}));
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);

@@ -26,12 +26,26 @@ exports.addItem = async (cartId, productId, quantity) => {
   );
 };
 
-exports.updateItemQuantity = async (cartItemId, quantity) => {
-  await pool.query('UPDATE cart_items SET quantity = ? WHERE cart_item_id = ?', [quantity, cartItemId]);
+// 仅当购物车项属于该用户时才更新/删除，返回 affectedRows 供上层判断越权
+exports.updateItemQuantity = async (cartItemId, quantity, userId) => {
+  const [result] = await pool.query(
+    `UPDATE cart_items ci
+     JOIN shopping_carts sc ON ci.cart_id = sc.cart_id
+     SET ci.quantity = ?
+     WHERE ci.cart_item_id = ? AND sc.user_id = ?`,
+    [quantity, cartItemId, userId]
+  );
+  return result.affectedRows;
 };
 
-exports.removeItem = async (cartItemId) => {
-  await pool.query('DELETE FROM cart_items WHERE cart_item_id = ?', [cartItemId]);
+exports.removeItem = async (cartItemId, userId) => {
+  const [result] = await pool.query(
+    `DELETE ci FROM cart_items ci
+     JOIN shopping_carts sc ON ci.cart_id = sc.cart_id
+     WHERE ci.cart_item_id = ? AND sc.user_id = ?`,
+    [cartItemId, userId]
+  );
+  return result.affectedRows;
 };
 
 exports.clearItems = async (cartId) => {
